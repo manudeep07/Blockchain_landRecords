@@ -43,3 +43,17 @@ backend/uploads/
 # Documentation
 docs/
 *Plan.md
+
+# ── DevOps additions ───────────────────────────────────────────────
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+*.tfvars
+!*.tfvars.example
+crash.log
+# Ansible (inventory is generated from Terraform outputs)
+*.retry
+ansible/inventory.ini
