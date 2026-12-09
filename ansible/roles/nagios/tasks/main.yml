@@ -18,21 +18,22 @@
     cmd: a2enmod cgi
     creates: /etc/apache2/mods-enabled/cgi.load
   notify: Restart Apache
+  
+- name: Get administrator public IP
+  ansible.builtin.uri:
+    url: https://api.ipify.org
+    return_content: true
+  register: admin_public_ip
+  delegate_to: localhost
+  become: false
+  changed_when: false
 
-- name: Remove incorrectly placed public IP rule
-  ansible.builtin.lineinfile:
-    path: /etc/apache2/conf-available/nagios4-cgi.conf
-    regexp: '^\s*Require ip .*117\.251\.86\.140/32.*$'
-    state: absent
-  notify: Restart Apache
-
-- name: Allow my public IP in Nagios DirectoryMatch
+- name: Allow administrator IP in Nagios Apache configuration
   ansible.builtin.lineinfile:
     path: /etc/apache2/conf-available/nagios4-cgi.conf
     regexp: '^\s*Require ip\s+::1/128.*$'
-    line: '    Require ip ::1/128 fc00::/7 fe80::/10 10.0.0.0/8 127.0.0.0/8 169.254.0.0/16 172.16.0.0/12 192.168.0.0/16 117.251.86.140/32'
+    line: "    Require ip ::1/128 fc00::/7 fe80::/10 10.0.0.0/8 127.0.0.0/8 169.254.0.0/16 172.16.0.0/12 192.168.0.0/16 {{ admin_public_ip.content | trim }}/32"
   notify: Restart Apache
-
 - name: Validate Apache configuration
   ansible.builtin.command:
     cmd: apache2ctl configtest
