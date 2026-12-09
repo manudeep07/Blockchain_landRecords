@@ -1,0 +1,35 @@
+
+---
+- name: Install Git
+  ansible.builtin.apt:
+    name: git
+    state: present
+    update_cache: true
+
+- name: Clone Blockchain Land Records repository
+  ansible.builtin.git:
+    repo: https://github.com/manudeep07/Blockchain_landRecords.git
+    dest: /opt/landrecords
+    version: main
+    update: true
+
+- name: Create environment file
+  ansible.builtin.copy:
+    src: /opt/landrecords/.env.example
+    dest: /opt/landrecords/.env
+    remote_src: true
+    force: false
+    mode: "0600"
+
+- name: Validate Docker Compose configuration
+  ansible.builtin.command:
+    cmd: docker compose config --quiet
+    chdir: /opt/landrecords
+  changed_when: false
+
+- name: Build and start application containers
+  ansible.builtin.command:
+    cmd: docker compose up -d --build
+    chdir: /opt/landrecords
+  register: compose_result
+  changed_when: true

@@ -1,0 +1,10 @@
+
+---
+- name: Configure Blockchain Land Records Server
+  hosts: landrecords
+  become: true
+
+  roles:
+    - docker
+    - app
+    - nagios

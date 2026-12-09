@@ -1,0 +1,76 @@
+
+---
+- name: Update Ubuntu package cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install Nagios and monitoring plugins
+  ansible.builtin.apt:
+    name:
+      - nagios4
+      - monitoring-plugins
+      - apache2
+    state: present
+
+- name: Enable Apache CGI module
+  ansible.builtin.command:
+    cmd: a2enmod cgi
+    creates: /etc/apache2/mods-enabled/cgi.load
+  notify: Restart Apache
+
+- name: Remove incorrectly placed public IP rule
+  ansible.builtin.lineinfile:
+    path: /etc/apache2/conf-available/nagios4-cgi.conf
+    regexp: '^\s*Require ip .*117\.251\.86\.140/32.*$'
+    state: absent
+  notify: Restart Apache
+
+- name: Allow my public IP in Nagios DirectoryMatch
+  ansible.builtin.lineinfile:
+    path: /etc/apache2/conf-available/nagios4-cgi.conf
+    regexp: '^\s*Require ip\s+::1/128.*$'
+    line: '    Require ip ::1/128 fc00::/7 fe80::/10 10.0.0.0/8 127.0.0.0/8 169.254.0.0/16 172.16.0.0/12 192.168.0.0/16 117.251.86.140/32'
+  notify: Restart Apache
+
+- name: Validate Apache configuration
+  ansible.builtin.command:
+    cmd: apache2ctl configtest
+  changed_when: false
+
+- name: Configure Land Records frontend monitoring
+  ansible.builtin.copy:
+    dest: /etc/nagios4/conf.d/landrecords.cfg
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      define command {
+          command_name    check_landrecords_frontend
+          command_line    $USER1$/check_http -H 127.0.0.1 -p 3000
+      }
+
+      define service {
+          use                     generic-service
+          host_name               localhost
+          service_description     Land Records Frontend
+          check_command           check_landrecords_frontend
+      }
+  notify: Restart Nagios
+
+- name: Validate Nagios configuration
+  ansible.builtin.command:
+    cmd: nagios4 -v /etc/nagios4/nagios.cfg
+  changed_when: false
+
+- name: Start and enable Nagios
+  ansible.builtin.service:
+    name: nagios4
+    state: started
+    enabled: true
+
+- name: Start and enable Apache
+  ansible.builtin.service:
+    name: apache2
+    state: started
+    enabled: true
